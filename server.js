@@ -131,6 +131,15 @@ async function sendPush(token, kind, from) {
   const m = getMessaging();
   if (!m) return { ok: false, error: 'push is not set up on the server' };
   try {
+    if (kind === 'call') {
+      // A "data" message: the app turns it into a full-screen call on a locked phone.
+      await m.send({
+        token,
+        data: { kind, from: who },
+        android: { priority: 'high', ttl: Number.parseInt(t[3], 10) * 1000 },
+      });
+      return { ok: true };
+    }
     await m.send({
       token,
       notification: { title: t[0], body },
