@@ -1,0 +1,30 @@
+name: Keep server awake
+
+# Opens the server address every 10 minutes so the free Render server does not fall asleep.
+# Nothing is sent or saved: it only loads the "Couple Date server is running" page.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  knock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Knock on the server
+        run: |
+          curl -fsS --max-time 90 --retry 3 --retry-delay 5 https://couple-date-server.onrender.com/ || echo "server did not answer this time"
+      - name: Keep this schedule alive (GitHub switches off schedules after 60 quiet days)
+        uses: actions/checkout@v4
+      - name: Monthly note
+        run: |
+          if [ "$(date -u +%d)" = "01" ] && [ "$(date -u +%H)" = "00" ] && [ "$(date -u +%M)" -lt 10 ]; then
+            date -u > .keepalive
+            git config user.name "keep-awake"
+            git config user.email "keep-awake@users.noreply.github.com"
+            git add .keepalive
+            git commit -m "Monthly keep-alive note" && git push || true
+          fi
