@@ -168,6 +168,27 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(fakePushes));
   }
+  // Decline from the locked-phone call screen (the app is closed there, so it cannot use the live connection).
+  // The phone says its room code and its own device id; the server only passes "declined" to the other person.
+  if (path === '/decline' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 1024) req.destroy(); });
+    req.on('end', () => {
+      let ok = false;
+      try {
+        const j = JSON.parse(body);
+        const room = rooms.get(String(j.code || '').toUpperCase());
+        if (room && validDevice(j.deviceId)) {
+          const role = room.host && room.host.id === j.deviceId ? 'host' : (room.guest && room.guest.id === j.deviceId ? 'guest' : null);
+          const other = role && room[otherRole(role)];
+          if (other) { send(other.ws, { type: 'call-decline' }); ok = true; }
+        }
+      } catch (e) { /* ignore */ }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok }));
+    });
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end('Couple Date server is running');
 });
